@@ -1,0 +1,2225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#04070d">
+  <meta name="description" content="Neon Snake — a dark neon arcade snake game on a 20 by 20 grid.">
+  <title>NEON SNAKE — Arcade Grid</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #03060b;
+      --surface: #08131d;
+      --line: rgba(130, 230, 255, 0.13);
+      --line-strong: rgba(130, 245, 255, 0.26);
+      --text: #e7fbff;
+      --muted: #718899;
+      --cyan: #55f7ff;
+      --mint: #67ffc6;
+      --pink: #ff4dad;
+      --amber: #ffd479;
+      --violet: #9b8cff;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+      --display: "Arial Black", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+      background: var(--bg);
+    }
+
+    body {
+      min-height: 100svh;
+      margin: 0;
+      padding: 22px 0;
+      display: flex;
+      flex-direction: column;
+      color: var(--text);
+      background:
+        radial-gradient(900px 620px at 10% -12%, rgba(39, 255, 209, 0.12), transparent 62%),
+        radial-gradient(820px 600px at 104% 108%, rgba(255, 52, 158, 0.10), transparent 58%),
+        linear-gradient(155deg, #050a12 0%, #03060b 48%, #060812 100%);
+      font-family: var(--mono);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(112, 227, 255, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(112, 227, 255, 0.028) 1px, transparent 1px);
+      background-size: 48px 48px;
+      -webkit-mask-image: radial-gradient(ellipse 75% 62% at 50% 45%, #000 12%, transparent 100%);
+      mask-image: radial-gradient(ellipse 75% 62% at 50% 45%, #000 12%, transparent 100%);
+    }
+
+    ::selection {
+      color: #04130f;
+      background: var(--mint);
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .cabinet {
+      position: relative;
+      z-index: 1;
+      width: min(1040px, calc(100% - 56px));
+      margin: auto;
+      display: grid;
+      grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(32px, 5vw, 64px);
+    }
+
+    /* ---------- Sidebar ---------- */
+
+    .sidebar {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(22px, 3.5vh, 32px);
+    }
+
+    .system-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--mint);
+      font-size: 9px;
+      line-height: 1.4;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .system-pill .slash {
+      color: #3c5666;
+    }
+
+    .pulse-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 10px rgba(103, 255, 198, 0.9);
+      animation: pulse-dot 2.4s ease-in-out infinite;
+    }
+
+    .logo {
+      margin: 17px 0 0;
+      font-family: var(--display);
+      font-size: clamp(3.6rem, 6vw, 5rem);
+      font-weight: 900;
+      line-height: 0.79;
+      letter-spacing: -0.07em;
+      text-transform: uppercase;
+      user-select: none;
+    }
+
+    .logo-top {
+      display: block;
+      color: #f2ffff;
+      text-shadow: 0 0 26px rgba(95, 255, 238, 0.22);
+    }
+
+    .logo-bottom {
+      display: block;
+      color: transparent;
+      background: linear-gradient(100deg, var(--mint) 4%, #49eaff 52%, #aa91ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      filter: drop-shadow(0 0 20px rgba(74, 241, 255, 0.2));
+    }
+
+    .tagline {
+      margin: 20px 0 0;
+      max-width: 250px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.85;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(11, 25, 37, 0.84), rgba(7, 15, 24, 0.72));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.035),
+        0 16px 34px rgba(0, 0, 0, 0.16);
+      overflow: hidden;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 12px 10px 11px;
+    }
+
+    .stat + .stat {
+      border-left: 1px solid rgba(130, 230, 255, 0.09);
+    }
+
+    .stat-label {
+      display: block;
+      margin-bottom: 7px;
+      color: #6b8193;
+      font-size: 8px;
+      line-height: 1;
+      letter-spacing: 0.18em;
+    }
+
+    .stat-value {
+      display: flex;
+      align-items: baseline;
+      color: #f3feff;
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.045em;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 18px rgba(92, 255, 229, 0.18);
+      transform-origin: left center;
+    }
+
+    #score {
+      color: var(--mint);
+    }
+
+    #highScore {
+      color: #f5feff;
+    }
+
+    .speed-value {
+      color: var(--cyan);
+    }
+
+    .stat-value small {
+      margin-left: 1px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    .stat-value.is-bumping {
+      animation: stat-bump 0.32s cubic-bezier(0.2, 0.8, 0.3, 1);
+    }
+
+    .key-guide {
+      padding-top: 16px;
+      border-top: 1px solid rgba(130, 230, 255, 0.09);
+    }
+
+    .guide-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 11px;
+      color: #536a7a;
+      font-size: 8px;
+      letter-spacing: 0.22em;
+    }
+
+    .guide-heading::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(130, 230, 255, 0.12), transparent);
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 0;
+    }
+
+    .keys {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    kbd {
+      min-width: 21px;
+      height: 22px;
+      padding: 0 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(149, 232, 255, 0.18);
+      border-radius: 5px;
+      background: linear-gradient(180deg, #0d1c29, #07121c);
+      box-shadow:
+        0 2px 0 rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      color: #9ab6c4;
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 500;
+    }
+
+    kbd.wide {
+      padding: 0 8px;
+      font-size: 8px;
+      letter-spacing: 0.06em;
+    }
+
+    .key-sep {
+      margin: 0 2px;
+      color: #385160;
+      font-size: 8px;
+    }
+
+    .control-label {
+      color: #536b7c;
+      font-size: 8px;
+      letter-spacing: 0.14em;
+      white-space: nowrap;
+    }
+
+    .system-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(130, 230, 255, 0.09);
+      color: #4f6474;
+      font-size: 8px;
+      line-height: 1.4;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .footer-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .footer-status b {
+      color: #8ca8b8;
+      font-weight: 500;
+    }
+
+    .footer-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 8px rgba(103, 255, 198, 0.8);
+    }
+
+    /* ---------- Board ---------- */
+
+    .playfield {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .board-frame {
+      position: relative;
+      width: min(100%, 640px);
+      width: min(100%, 640px, calc(100svh - 96px));
+      padding: 10px;
+      border: 1px solid rgba(146, 239, 255, 0.17);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(16, 31, 45, 0.86), rgba(4, 10, 17, 0.96));
+      box-shadow:
+        0 40px 90px -20px rgba(0, 0, 0, 0.85),
+        0 0 70px rgba(41, 215, 214, 0.055),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      isolation: isolate;
+    }
+
+    .board-frame.shake {
+      animation: board-shake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    .board-meta {
+      min-height: 22px;
+      padding: 0 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #5e7485;
+      font-size: 8px;
+      line-height: 1.3;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .meta-left,
+    .meta-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .meta-dot {
+      width: 5px;
+      height: 5px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #4e6372;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .meta-divider {
+      color: #324653;
+    }
+
+    #statusText {
+      color: #8ca6b6;
+      transition: color 0.2s;
+    }
+
+    .board-frame[data-state="playing"] .meta-dot {
+      background: var(--mint);
+      box-shadow: 0 0 10px rgba(103, 255, 198, 0.9);
+      animation: pulse-dot 1.7s ease-in-out infinite;
+    }
+
+    .board-frame[data-state="playing"] #statusText {
+      color: var(--mint);
+    }
+
+    .board-frame[data-state="paused"] .meta-dot {
+      background: var(--amber);
+      box-shadow: 0 0 9px rgba(255, 212, 121, 0.8);
+    }
+
+    .board-frame[data-state="paused"] #statusText {
+      color: var(--amber);
+    }
+
+    .board-frame[data-state="over"] .meta-dot {
+      background: var(--pink);
+      box-shadow: 0 0 10px rgba(255, 77, 173, 0.8);
+    }
+
+    .board-frame[data-state="over"] #statusText {
+      color: var(--pink);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      border: 1px solid rgba(136, 237, 255, 0.12);
+      border-radius: 10px;
+      background: #040b12;
+      box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.55);
+      touch-action: none;
+    }
+
+    .canvas-wrap::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: inherit;
+      box-shadow: inset 0 0 65px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .canvas-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent 0,
+        transparent 2px,
+        rgba(0, 0, 0, 0.11) 2px,
+        rgba(0, 0, 0, 0.11) 3px
+      );
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .board-foot {
+      padding: 10px 4px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: #536978;
+      font-size: 8px;
+      line-height: 1.3;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .board-foot b {
+      color: #a5c1cf;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+    }
+
+    /* ---------- Overlay ---------- */
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 40%, rgba(4, 15, 23, 0.58), rgba(2, 6, 10, 0.87));
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+    }
+
+    .overlay.is-visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.22s ease, visibility 0s linear 0s;
+    }
+
+    .screen {
+      position: relative;
+      width: min(100%, 344px);
+      max-height: 100%;
+      padding: 27px 25px 23px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      overflow-y: auto;
+      border: 1px solid rgba(130, 240, 255, 0.17);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(11, 25, 36, 0.95), rgba(4, 10, 16, 0.97));
+      box-shadow:
+        0 22px 60px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 rgba(255, 255, 255, 0.055);
+      text-align: center;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(124, 226, 255, 0.25) transparent;
+      --accent: var(--mint);
+    }
+
+    .screen::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .screen::-webkit-scrollbar-thumb {
+      border-radius: 4px;
+      background: rgba(124, 226, 255, 0.2);
+    }
+
+    .screen.is-active {
+      display: flex;
+      animation: screen-in 0.32s cubic-bezier(0.2, 0.75, 0.3, 1) both;
+    }
+
+    .screen::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 18%;
+      right: 18%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.8;
+    }
+
+    .screen-paused {
+      --accent: var(--amber);
+    }
+
+    .screen-over {
+      --accent: var(--pink);
+      border-color: rgba(255, 100, 180, 0.22);
+    }
+
+    .screen-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--accent);
+      font-size: 8px;
+      line-height: 1.4;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+
+    .screen-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 9px var(--accent);
+    }
+
+    .screen h2 {
+      margin: 11px 0 8px;
+      color: #f4feff;
+      font-family: var(--display);
+      font-size: clamp(2.2rem, 4.7vw, 3.15rem);
+      font-weight: 900;
+      line-height: 0.9;
+      letter-spacing: -0.045em;
+      text-transform: uppercase;
+      text-wrap: balance;
+    }
+
+    .screen p {
+      max-width: 250px;
+      margin: 0 0 18px;
+      color: #8ba3b3;
+      font-family: var(--mono);
+      font-size: 9px;
+      line-height: 1.75;
+      letter-spacing: 0.035em;
+    }
+
+    .btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      appearance: none;
+      cursor: pointer;
+      color: #02120f;
+      background: linear-gradient(120deg, var(--mint), #63edff);
+      box-shadow:
+        0 9px 28px rgba(82, 255, 197, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn span {
+      font-size: 14px;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+      box-shadow:
+        0 13px 34px rgba(82, 255, 197, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .btn:active {
+      transform: translateY(0) scale(0.99);
+    }
+
+    .btn:focus-visible,
+    .touch-btn:focus-visible,
+    .round-control:focus-visible {
+      outline: 2px solid #f4ffff;
+      outline-offset: 3px;
+    }
+
+    .screen-paused .btn {
+      color: #1b1200;
+      background: linear-gradient(120deg, #ffe39d, var(--amber));
+      box-shadow:
+        0 9px 28px rgba(255, 212, 121, 0.15),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
+    .screen-over .btn {
+      color: #1a0312;
+      background: linear-gradient(120deg, #ff9bd5, var(--pink));
+      box-shadow:
+        0 9px 28px rgba(255, 77, 173, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    }
+
+    .hint {
+      margin-top: 12px;
+      color: #546c7d;
+      font-size: 8px;
+      line-height: 1.5;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .hint kbd {
+      min-width: 17px;
+      height: 17px;
+      margin: 0 2px;
+      padding: 0 4px;
+      font-size: 7px;
+      vertical-align: middle;
+    }
+
+    .record-badge {
+      margin: 1px 0 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #1c1000;
+      background: var(--amber);
+      box-shadow: 0 0 20px rgba(255, 212, 121, 0.2);
+      font-size: 7px;
+      font-weight: 700;
+      line-height: 1.4;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    .result-grid {
+      width: 100%;
+      margin: 1px 0 14px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid rgba(150, 235, 255, 0.1);
+      border-radius: 8px;
+      background: rgba(150, 235, 255, 0.1);
+    }
+
+    .result {
+      min-width: 0;
+      padding: 9px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #07131c;
+    }
+
+    .result span {
+      color: #5d7484;
+      font-size: 7px;
+      line-height: 1.3;
+      letter-spacing: 0.14em;
+    }
+
+    .result strong {
+      color: #f4feff;
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- Touch controls ---------- */
+
+    .touch-controls {
+      display: none;
+      width: 100%;
+      padding: 13px 2px 0;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, clamp(42px, 11vw, 52px));
+      grid-template-rows: repeat(2, clamp(42px, 11vw, 52px));
+      gap: 6px;
+    }
+
+    .touch-btn {
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid rgba(130, 235, 255, 0.15);
+      border-radius: 12px;
+      color: #a8d9de;
+      background: linear-gradient(180deg, rgba(15, 31, 43, 0.8), rgba(6, 15, 23, 0.9));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+      font-family: var(--mono);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      transition: transform 0.1s ease, background 0.1s ease, color 0.1s ease;
+    }
+
+    .touch-btn.up {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .touch-btn.left {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    .touch-btn.down {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .touch-btn.right {
+      grid-column: 3;
+      grid-row: 2;
+    }
+
+    .touch-btn:active {
+      transform: scale(0.93);
+      color: var(--mint);
+      background: rgba(43, 88, 91, 0.55);
+    }
+
+    .round-control {
+      position: relative;
+      width: clamp(58px, 15vw, 68px);
+      height: clamp(58px, 15vw, 68px);
+      flex: 0 0 auto;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 1px solid rgba(130, 235, 255, 0.18);
+      border-radius: 50%;
+      color: var(--mint);
+      background: radial-gradient(circle at 40% 32%, rgba(21, 53, 59, 0.85), rgba(5, 13, 20, 0.95));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 10px 25px rgba(0, 0, 0, 0.22);
+      font-family: var(--mono);
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .round-control::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1px dashed rgba(103, 255, 198, 0.17);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    .round-control:active {
+      transform: scale(0.95);
+      border-color: rgba(103, 255, 198, 0.4);
+    }
+
+    .round-icon {
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .round-label {
+      color: #79999f;
+      font-size: 7px;
+      line-height: 1;
+      letter-spacing: 0.1em;
+    }
+
+    /* ---------- Responsive ---------- */
+
+    @media (max-width: 920px) {
+      body {
+        padding: 16px 0 24px;
+      }
+
+      .cabinet {
+        width: min(620px, calc(100% - 28px));
+        grid-template-columns: minmax(0, 1fr);
+        gap: 17px;
+      }
+
+      .sidebar {
+        gap: 15px;
+      }
+
+      .brand-block {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: end;
+        column-gap: 14px;
+      }
+
+      .system-pill {
+        grid-column: 1 / -1;
+        margin-bottom: 4px;
+      }
+
+      .logo {
+        margin: 0;
+        display: flex;
+        align-items: baseline;
+        gap: 0.16em;
+        font-size: clamp(2.6rem, 9vw, 4rem);
+        line-height: 0.86;
+        letter-spacing: -0.06em;
+      }
+
+      .logo-top,
+      .logo-bottom {
+        display: inline;
+      }
+
+      .tagline {
+        display: none;
+      }
+
+      .key-guide,
+      .system-footer {
+        display: none;
+      }
+
+      .board-frame {
+        width: 100%;
+        max-width: none;
+      }
+
+      .touch-controls {
+        display: flex;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 12px 0 18px;
+      }
+
+      .cabinet {
+        width: calc(100% - 22px);
+        gap: 14px;
+      }
+
+      .sidebar {
+        gap: 13px;
+      }
+
+      .system-pill {
+        font-size: 8px;
+        letter-spacing: 0.16em;
+      }
+
+      .logo {
+        font-size: clamp(2.25rem, 12vw, 3.2rem);
+      }
+
+      .stat {
+        padding: 10px 8px;
+      }
+
+      .stat-label {
+        margin-bottom: 6px;
+        font-size: 7px;
+      }
+
+      .stat-value {
+        font-size: 20px;
+      }
+
+      .board-frame {
+        padding: 8px;
+        border-radius: 15px;
+      }
+
+      .board-meta,
+      .board-foot {
+        font-size: 7px;
+        letter-spacing: 0.11em;
+      }
+
+      .board-meta {
+        min-height: 19px;
+        padding-bottom: 8px;
+      }
+
+      .board-foot {
+        padding-top: 8px;
+      }
+
+      .overlay {
+        padding: 12px;
+      }
+
+      .screen {
+        width: 100%;
+        padding: 18px 16px 16px;
+      }
+
+      .screen h2 {
+        margin: 8px 0 6px;
+        font-size: clamp(1.9rem, 9vw, 2.4rem);
+      }
+
+      .screen p {
+        margin-bottom: 12px;
+        font-size: 8.5px;
+        line-height: 1.55;
+      }
+
+      .btn {
+        min-height: 40px;
+        font-size: 8px;
+      }
+
+      .hint {
+        margin-top: 9px;
+        font-size: 7px;
+      }
+
+      .result-grid {
+        margin-bottom: 11px;
+      }
+
+      .result {
+        padding: 7px 5px;
+      }
+
+      .result strong {
+        font-size: 16px;
+      }
+
+      .record-badge {
+        margin-bottom: 9px;
+        font-size: 6.5px;
+      }
+
+      .touch-controls {
+        padding-top: 10px;
+      }
+    }
+
+    @media (max-width: 370px) {
+      .stat-value {
+        font-size: 18px;
+      }
+
+      .stat {
+        padding: 9px 6px;
+      }
+
+      .board-meta {
+        gap: 6px;
+      }
+
+      .speed-value small {
+        font-size: 9px;
+      }
+    }
+
+    @media (max-height: 720px) and (min-width: 921px) {
+      .sidebar {
+        gap: 18px;
+      }
+
+      .tagline {
+        display: none;
+      }
+
+      .logo {
+        font-size: clamp(3.2rem, 5.4vw, 4.2rem);
+      }
+
+      .key-guide {
+        padding-top: 12px;
+      }
+
+      .control-row {
+        padding: 3px 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.55;
+      }
+    }
+
+    @keyframes screen-in {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes stat-bump {
+      0% {
+        transform: scale(1);
+      }
+      35% {
+        transform: scale(1.12);
+        color: #ffffff;
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    @keyframes board-shake {
+      0%, 100% { transform: translate(0, 0); }
+      18% { transform: translate(-4px, 2px); }
+      36% { transform: translate(3px, -2px); }
+      54% { transform: translate(-2px, 1px); }
+      72% { transform: translate(2px, -1px); }
+    }
+  </style>
+</head>
+<body>
+  <main class="cabinet">
+    <aside class="sidebar" aria-label="Game information">
+      <div class="brand-block">
+        <div class="system-pill">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Arcade system <span class="slash">//</span> Online
+        </div>
+        <h1 class="logo" aria-label="Neon Snake">
+          <span class="logo-top">Neon</span>
+          <span class="logo-bottom">Snake</span>
+        </h1>
+        <p class="tagline">Eat the signal.<br>Grow the loop.<br>Stay inside the lines.</p>
+      </div>
+
+      <div class="scoreboard" aria-label="Game statistics">
+        <div class="stat">
+          <span class="stat-label">SCORE</span>
+          <strong class="stat-value" id="score">0000</strong>
+        </div>
+        <div class="stat" title="High score is saved on this device">
+          <span class="stat-label">BEST</span>
+          <strong class="stat-value" id="highScore">0000</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">SPEED</span>
+          <strong class="stat-value speed-value"><span id="speed">1.0</span><small>×</small></strong>
+        </div>
+      </div>
+
+      <div class="key-guide" aria-label="Keyboard controls">
+        <div class="guide-heading">INPUT</div>
+        <div class="control-row">
+          <div class="keys">
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+            <span class="key-sep">/</span>
+            <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>
+          </div>
+          <span class="control-label">MOVE</span>
+        </div>
+        <div class="control-row">
+          <div class="keys">
+            <kbd class="wide">SPACE</kbd>
+            <kbd>R</kbd>
+          </div>
+          <span class="control-label">PAUSE / RESET</span>
+        </div>
+      </div>
+
+      <div class="system-footer">
+        <span class="footer-status"><span class="footer-dot" aria-hidden="true"></span> GRID <b id="sidebarState">STANDBY</b></span>
+        <span>BUILD 1.0 / 20×20</span>
+      </div>
+    </aside>
+
+    <section class="playfield" aria-label="Neon Snake game">
+      <div class="board-frame" id="boardFrame" data-state="ready">
+        <div class="board-meta">
+          <span class="meta-left">
+            <span class="meta-dot" aria-hidden="true"></span>
+            Live feed
+          </span>
+          <span class="meta-right">
+            <span id="statusText" aria-live="polite">STANDBY</span>
+            <span class="meta-divider">/</span>
+            GRID 20×20
+          </span>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="gameCanvas" width="640" height="640" role="img"
+            aria-label="Snake game board. Use arrow keys or W A S D to move, Space to pause, and R to restart.">
+            Your browser does not support the canvas element.
+          </canvas>
+
+          <div class="overlay is-visible" id="overlay" data-state="ready" aria-live="polite">
+            <div class="screen screen-ready is-active" data-screen="ready">
+              <span class="screen-kicker"><span class="screen-dot" aria-hidden="true"></span> System ready</span>
+              <h2>Enter<br>the grid.</h2>
+              <p>Consume the signal. Every bite rewires the loop and speeds you up.</p>
+              <button class="btn" type="button" id="startBtn">Initialize run <span aria-hidden="true">→</span></button>
+              <span class="hint">Press any direction key</span>
+            </div>
+
+            <div class="screen screen-paused" data-screen="paused">
+              <span class="screen-kicker"><span class="screen-dot" aria-hidden="true"></span> Run suspended</span>
+              <h2>Paused.</h2>
+              <p>The grid is holding its breath.</p>
+              <button class="btn" type="button" id="resumeBtn">Resume run <span aria-hidden="true">▶</span></button>
+              <span class="hint">Press <kbd>Space</kbd> to continue</span>
+            </div>
+
+            <div class="screen screen-over" data-screen="over">
+              <span class="screen-kicker"><span class="screen-dot" aria-hidden="true"></span> Signal lost</span>
+              <h2>Game over.</h2>
+              <p id="overReason">The wall found you.</p>
+              <span class="record-badge" id="recordBadge" hidden>◆ New high score</span>
+              <div class="result-grid">
+                <div class="result">
+                  <span>THIS RUN</span>
+                  <strong id="finalScore">0000</strong>
+                </div>
+                <div class="result">
+                  <span>ALL TIME</span>
+                  <strong id="finalBest">0000</strong>
+                </div>
+              </div>
+              <button class="btn" type="button" id="restartBtn">Run it back <span aria-hidden="true">↻</span></button>
+              <span class="hint">Press <kbd>R</kbd> to restart</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-foot">
+          <span>CORE STATUS <b id="signalStatus">STANDBY</b></span>
+          <span>BODY LENGTH <b id="lengthValue">003</b></span>
+        </div>
+      </div>
+
+      <div class="touch-controls" aria-label="Touch controls">
+        <div class="dpad" aria-label="Direction pad">
+          <button class="touch-btn up" type="button" data-dir="up" aria-label="Move up">↑</button>
+          <button class="touch-btn left" type="button" data-dir="left" aria-label="Move left">←</button>
+          <button class="touch-btn down" type="button" data-dir="down" aria-label="Move down">↓</button>
+          <button class="touch-btn right" type="button" data-dir="right" aria-label="Move right">→</button>
+        </div>
+        <button class="round-control" type="button" id="touchPause" aria-label="Pause game">
+          <span class="round-icon" id="touchIcon" aria-hidden="true">Ⅱ</span>
+          <span class="round-label" id="touchLabel">PAUSE</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <p class="sr-only" id="gameHelp">Use arrow keys or W A S D to move. Press Space to pause or resume. Press R to restart.</p>
+  <noscript>
+    <p style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10;width:max-content;max-width:90vw;padding:10px 14px;border:1px solid #ff4dad;border-radius:8px;background:#0a0e17;color:#ffdcef;font-size:12px;text-align:center;">
+      JavaScript is required to play NEON SNAKE.
+    </p>
+  </noscript>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const COLS = 20;
+      const ROWS = 20;
+      const INITIAL_LENGTH = 3;
+      const BASE_TICK = 150;
+      const MIN_TICK = 65;
+      const TICK_DECREASE = 4.2;
+      const SCORE_PER_FOOD = 10;
+      const STORAGE_KEY = 'neonSnakeHighScore';
+      const TAU = Math.PI * 2;
+
+      const DIR_VECTORS = Object.freeze({
+        up: { x: 0, y: -1 },
+        down: { x: 0, y: 1 },
+        left: { x: -1, y: 0 },
+        right: { x: 1, y: 0 }
+      });
+
+      const OPPOSITE = Object.freeze({
+        up: 'down',
+        down: 'up',
+        left: 'right',
+        right: 'left'
+      });
+
+      const KEY_TO_DIRECTION = Object.freeze({
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        w: 'up',
+        a: 'left',
+        s: 'down',
+        d: 'right'
+      });
+
+      const CODE_TO_DIRECTION = Object.freeze({
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        KeyW: 'up',
+        KeyA: 'left',
+        KeyS: 'down',
+        KeyD: 'right'
+      });
+
+      const canvas = document.getElementById('gameCanvas');
+      const wrap = document.getElementById('canvasWrap');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('overlay');
+      const screens = Array.from(document.querySelectorAll('.screen'));
+      const boardFrame = document.getElementById('boardFrame');
+      const scoreEl = document.getElementById('score');
+      const highScoreEl = document.getElementById('highScore');
+      const speedEl = document.getElementById('speed');
+      const statusText = document.getElementById('statusText');
+      const sidebarState = document.getElementById('sidebarState');
+      const signalStatus = document.getElementById('signalStatus');
+      const lengthValue = document.getElementById('lengthValue');
+      const overReason = document.getElementById('overReason');
+      const finalScore = document.getElementById('finalScore');
+      const finalBest = document.getElementById('finalBest');
+      const recordBadge = document.getElementById('recordBadge');
+      const startBtn = document.getElementById('startBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const touchPause = document.getElementById('touchPause');
+      const touchIcon = document.getElementById('touchIcon');
+      const touchLabel = document.getElementById('touchLabel');
+      const reduceMotion = Boolean(
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+
+      if (!ctx) {
+        overlay.innerHTML = '<div class="screen is-active"><h2>Canvas unavailable.</h2><p>Please use a browser with Canvas support.</p></div>';
+        return;
+      }
+
+      let snake = makeSnake('right');
+      let direction = 'right';
+      let directionQueue = [];
+      let food = { x: 15, y: 7 };
+      let score = 0;
+      let highScore = readHighScore();
+      let newHighAchieved = false;
+      let state = 'ready';
+      let accumulator = 0;
+      let lastFrame = performance.now();
+      let particles = [];
+      let boardSize = 600;
+      let cell = 30;
+      let resizeQueued = false;
+      let swipeOrigin = null;
+
+      function makeSnake(startDirection) {
+        const vector = DIR_VECTORS[startDirection] || DIR_VECTORS.right;
+        const head = { x: 10, y: 10 };
+        const body = [];
+
+        for (let i = 0; i < INITIAL_LENGTH; i += 1) {
+          body.push({
+            x: head.x - vector.x * i,
+            y: head.y - vector.y * i
+          });
+        }
+
+        return body;
+      }
+
+      function readHighScore() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          const parsed = Number.parseInt(raw, 10);
+          return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+        } catch (error) {
+          return 0;
+        }
+      }
+
+      function writeHighScore() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, String(highScore));
+        } catch (error) {
+          /* Private mode or blocked storage: the game still works. */
+        }
+      }
+
+      function padded(value, width) {
+        return String(value).padStart(width, '0');
+      }
+
+      function getTickInterval() {
+        const growth = Math.max(0, snake.length - INITIAL_LENGTH);
+        return Math.max(MIN_TICK, BASE_TICK - growth * TICK_DECREASE);
+      }
+
+      function getSpeedMultiplier() {
+        return BASE_TICK / getTickInterval();
+      }
+
+      function updateStats(animateScore) {
+        scoreEl.textContent = padded(score, 4);
+        highScoreEl.textContent = padded(highScore, 4);
+        speedEl.textContent = getSpeedMultiplier().toFixed(1);
+        lengthValue.textContent = padded(snake.length, 3);
+
+        if (animateScore) {
+          bump(scoreEl);
+        }
+      }
+
+      function bump(element) {
+        element.classList.remove('is-bumping');
+        void element.offsetWidth;
+        element.classList.add('is-bumping');
+      }
+
+      function setState(nextState) {
+        state = nextState;
+
+        overlay.classList.toggle('is-visible', nextState !== 'playing');
+        overlay.dataset.state = nextState;
+
+        screens.forEach((screen) => {
+          const active = screen.dataset.screen === nextState;
+          screen.classList.toggle('is-active', active);
+          screen.setAttribute('aria-hidden', active ? 'false' : 'true');
+        });
+
+        boardFrame.dataset.state = nextState;
+
+        const statusLabels = {
+          ready: 'STANDBY',
+          playing: 'RUNNING',
+          paused: 'PAUSED',
+          over: 'HALTED'
+        };
+        const sidebarLabels = {
+          ready: 'STANDBY',
+          playing: 'LIVE',
+          paused: 'PAUSED',
+          over: 'SIGNAL LOST'
+        };
+        const coreLabels = {
+          ready: 'STANDBY',
+          playing: 'STABLE',
+          paused: 'ON HOLD',
+          over: 'LOST'
+        };
+
+        statusText.textContent = statusLabels[nextState];
+        sidebarState.textContent = sidebarLabels[nextState];
+        signalStatus.textContent = coreLabels[nextState];
+
+        updateTouchControl();
+      }
+
+      function updateTouchControl() {
+        let icon = '▶';
+        let label = 'START';
+        let aria = 'Start game';
+
+        if (state === 'playing') {
+          icon = 'Ⅱ';
+          label = 'PAUSE';
+          aria = 'Pause game';
+        } else if (state === 'paused') {
+          icon = '▶';
+          label = 'RESUME';
+          aria = 'Resume game';
+        } else if (state === 'over') {
+          icon = '↻';
+          label = 'RETRY';
+          aria = 'Retry game';
+        }
+
+        touchIcon.textContent = icon;
+        touchLabel.textContent = label;
+        touchPause.setAttribute('aria-label', aria);
+      }
+
+      function createFood() {
+        const occupied = new Set(snake.map((segment) => `${segment.x},${segment.y}`));
+        const free = [];
+
+        for (let y = 0; y < ROWS; y += 1) {
+          for (let x = 0; x < COLS; x += 1) {
+            if (!occupied.has(`${x},${y}`)) {
+              free.push({ x, y });
+            }
+          }
+        }
+
+        if (free.length === 0) {
+          return null;
+        }
+
+        return free[Math.floor(Math.random() * free.length)];
+      }
+
+      function startGame(startDirection = 'right') {
+        const initialDirection = DIR_VECTORS[startDirection] ? startDirection : 'right';
+
+        snake = makeSnake(initialDirection);
+        direction = initialDirection;
+        directionQueue = [];
+        score = 0;
+        newHighAchieved = false;
+        particles = [];
+        swipeOrigin = null;
+        accumulator = 0;
+        food = createFood();
+        lastFrame = performance.now();
+
+        boardFrame.classList.remove('shake');
+        recordBadge.hidden = true;
+        updateStats(false);
+
+        if (!food) {
+          endGame('win');
+          return;
+        }
+
+        setState('playing');
+      }
+
+      function pauseGame() {
+        if (state !== 'playing') {
+          return;
+        }
+
+        accumulator = 0;
+        setState('paused');
+      }
+
+      function resumeGame() {
+        if (state !== 'paused') {
+          return;
+        }
+
+        accumulator = 0;
+        lastFrame = performance.now();
+        setState('playing');
+      }
+
+      function togglePause() {
+        if (state === 'playing') {
+          pauseGame();
+        } else if (state === 'paused') {
+          resumeGame();
+        } else {
+          startGame('right');
+        }
+      }
+
+      function requestDirection(nextDirection) {
+        if (!DIR_VECTORS[nextDirection]) {
+          return;
+        }
+
+        if (state === 'ready') {
+          startGame(nextDirection);
+          return;
+        }
+
+        if (state !== 'playing') {
+          return;
+        }
+
+        const lastQueued = directionQueue.length > 0
+          ? directionQueue[directionQueue.length - 1]
+          : direction;
+
+        if (nextDirection === lastQueued || nextDirection === OPPOSITE[lastQueued]) {
+          return;
+        }
+
+        if (directionQueue.length < 2) {
+          directionQueue.push(nextDirection);
+        }
+      }
+
+      function step() {
+        if (state !== 'playing') {
+          return;
+        }
+
+        if (directionQueue.length > 0) {
+          direction = directionQueue.shift();
+        }
+
+        const vector = DIR_VECTORS[direction];
+        const head = snake[0];
+        const nextHead = { x: head.x + vector.x, y: head.y + vector.y };
+
+        if (nextHead.x < 0 || nextHead.x >= COLS || nextHead.y < 0 || nextHead.y >= ROWS) {
+          endGame('wall', nextHead);
+          return;
+        }
+
+        const willEat = Boolean(food && nextHead.x === food.x && nextHead.y === food.y);
+        const collisionLimit = willEat ? snake.length : snake.length - 1;
+
+        for (let i = 0; i < collisionLimit; i += 1) {
+          if (snake[i].x === nextHead.x && snake[i].y === nextHead.y) {
+            endGame('self', nextHead);
+            return;
+          }
+        }
+
+        snake.unshift(nextHead);
+
+        if (!willEat) {
+          snake.pop();
+          return;
+        }
+
+        score += SCORE_PER_FOOD;
+        spawnBurst(food.x, food.y, 15, ['#ff5ab5', '#ffb7df', '#fff0f8'], false);
+
+        if (score > highScore) {
+          highScore = score;
+          newHighAchieved = true;
+          writeHighScore();
+          bump(highScoreEl);
+        }
+
+        food = createFood();
+
+        if (!food) {
+          updateStats(true);
+          endGame('win');
+          return;
+        }
+
+        updateStats(true);
+      }
+
+      function endGame(reason, nextHead = null) {
+        if (state !== 'playing') {
+          return;
+        }
+
+        if (nextHead) {
+          const burstX = Math.max(0, Math.min(COLS - 1, nextHead.x));
+          const burstY = Math.max(0, Math.min(ROWS - 1, nextHead.y));
+          spawnBurst(burstX, burstY, 30, ['#ff4dad', '#ff9ed5', '#72ffda'], true);
+        } else {
+          spawnBurst(snake[0].x, snake[0].y, 22, ['#ff4dad', '#ff9ed5', '#72ffda'], true);
+        }
+
+        const reasons = {
+          wall: 'The wall found you.',
+          self: 'You crossed your own signal.',
+          win: 'The entire grid is yours.'
+        };
+
+        overReason.textContent = reasons[reason] || reasons.wall;
+        finalScore.textContent = padded(score, 4);
+        finalBest.textContent = padded(highScore, 4);
+        recordBadge.hidden = !newHighAchieved;
+
+        if (!reduceMotion) {
+          boardFrame.classList.remove('shake');
+          void boardFrame.offsetWidth;
+          boardFrame.classList.add('shake');
+        }
+
+        setState('over');
+      }
+
+      function spawnBurst(gridX, gridY, count, colors, death) {
+        const particleCount = reduceMotion ? Math.max(4, Math.round(count * 0.35)) : count;
+
+        for (let i = 0; i < particleCount; i += 1) {
+          const angle = Math.random() * TAU;
+          const speed = (death ? 1.4 : 0.7) + Math.random() * (death ? 3.4 : 2.2);
+          const maxLife = (death ? 0.5 : 0.36) + Math.random() * 0.55;
+
+          particles.push({
+            x: gridX + 0.5 + (Math.random() - 0.5) * 0.55,
+            y: gridY + 0.5 + (Math.random() - 0.5) * 0.55,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: maxLife,
+            maxLife,
+            size: 0.035 + Math.random() * 0.055,
+            color: colors[Math.floor(Math.random() * colors.length)]
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = particles.length - 1; i >= 0; i -= 1) {
+          const particle = particles[i];
+          particle.life -= dt;
+
+          if (particle.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          particle.x += particle.vx * dt;
+          particle.y += particle.vy * dt;
+          particle.vy += 1.3 * dt;
+          particle.vx *= Math.max(0, 1 - dt * 2.3);
+          particle.vy *= Math.max(0, 1 - dt * 0.7);
+        }
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const size = rect.width;
+
+        if (!size) {
+          return;
+        }
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const pixelSize = Math.max(1, Math.round(size * dpr));
+
+        if (canvas.width !== pixelSize || canvas.height !== pixelSize) {
+          canvas.width = pixelSize;
+          canvas.height = pixelSize;
+        }
+
+        boardSize = size;
+        cell = size / COLS;
+        ctx.setTransform(pixelSize / size, 0, 0, pixelSize / size, 0, 0);
+      }
+
+      function queueResize() {
+        if (resizeQueued) {
+          return;
+        }
+
+        resizeQueued = true;
+        requestAnimationFrame(() => {
+          resizeQueued = false;
+          resizeCanvas();
+        });
+      }
+
+      function roundRectPath(x, y, width, height, radius) {
+        const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + width, y, x + width, y + height, r);
+        ctx.arcTo(x + width, y + height, x, y + height, r);
+        ctx.arcTo(x, y + height, x, y, r);
+        ctx.arcTo(x, y, x + width, y, r);
+        ctx.closePath();
+      }
+
+      function drawBoard(now) {
+        const size = boardSize;
+        const background = ctx.createLinearGradient(0, 0, size, size);
+        background.addColorStop(0, '#07131b');
+        background.addColorStop(0.5, '#040b12');
+        background.addColorStop(1, '#080d18');
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, size, size);
+
+        const mintGlow = ctx.createRadialGradient(
+          size * 0.17, size * 0.11, 0,
+          size * 0.17, size * 0.11, size * 0.52
+        );
+        mintGlow.addColorStop(0, 'rgba(41, 255, 211, 0.065)');
+        mintGlow.addColorStop(0.55, 'rgba(41, 255, 211, 0.018)');
+        mintGlow.addColorStop(1, 'rgba(41, 255, 211, 0)');
+        ctx.fillStyle = mintGlow;
+        ctx.fillRect(0, 0, size, size);
+
+        const pinkGlow = ctx.createRadialGradient(
+          size * 0.88, size * 0.93, 0,
+          size * 0.88, size * 0.93, size * 0.48
+        );
+        pinkGlow.addColorStop(0, 'rgba(255, 61, 168, 0.045)');
+        pinkGlow.addColorStop(0.6, 'rgba(255, 61, 168, 0.012)');
+        pinkGlow.addColorStop(1, 'rgba(255, 61, 168, 0)');
+        ctx.fillStyle = pinkGlow;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 1; i < COLS; i += 1) {
+          const x = Math.round(i * cell) + 0.5;
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, size);
+        }
+        for (let i = 1; i < ROWS; i += 1) {
+          const y = Math.round(i * cell) + 0.5;
+          ctx.moveTo(0, y);
+          ctx.lineTo(size, y);
+        }
+        ctx.strokeStyle = 'rgba(99, 222, 255, 0.048)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(132, 240, 255, 0.13)';
+        for (let y = 0; y <= ROWS; y += 2) {
+          for (let x = 0; x <= COLS; x += 2) {
+            ctx.fillRect(x * cell - 0.7, y * cell - 0.7, 1.4, 1.4);
+          }
+        }
+        ctx.restore();
+
+        const vignette = ctx.createRadialGradient(
+          size / 2, size / 2, size * 0.3,
+          size / 2, size / 2, size * 0.73
+        );
+        vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vignette.addColorStop(1, 'rgba(0, 0, 0, 0.35)');
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, size, size);
+
+        if (state === 'over') {
+          const pulse = 0.5 + Math.sin(now * 0.004) * 0.5;
+          const edgeGlow = ctx.createRadialGradient(
+            size / 2, size / 2, size * 0.35,
+            size / 2, size / 2, size * 0.7
+          );
+          edgeGlow.addColorStop(0, 'rgba(255, 36, 132, 0)');
+          edgeGlow.addColorStop(1, `rgba(255, 36, 132, ${0.035 + pulse * 0.025})`);
+          ctx.fillStyle = edgeGlow;
+          ctx.fillRect(0, 0, size, size);
+        }
+      }
+
+      function drawSnake() {
+        if (snake.length === 0) {
+          return;
+        }
+
+        if (snake.length > 1) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo((snake[0].x + 0.5) * cell, (snake[0].y + 0.5) * cell);
+          for (let i = 1; i < snake.length; i += 1) {
+            ctx.lineTo((snake[i].x + 0.5) * cell, (snake[i].y + 0.5) * cell);
+          }
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(2, cell * 0.71);
+          ctx.strokeStyle = 'rgba(30, 211, 185, 0.17)';
+          ctx.shadowColor = 'rgba(49, 255, 213, 0.34)';
+          ctx.shadowBlur = cell * 0.8;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = snake.length - 1; i >= 1; i -= 1) {
+          const segment = snake[i];
+          const t = snake.length > 1 ? i / (snake.length - 1) : 0;
+          const inset = cell * (0.08 + t * 0.04);
+          const segmentSize = cell - inset * 2;
+          const x = segment.x * cell + inset;
+          const y = segment.y * cell + inset;
+          const hue = 164 + t * 38;
+          const lightness = 62 - t * 20;
+
+          ctx.save();
+          ctx.shadowColor = `hsla(${hue}, 100%, 62%, ${0.42 - t * 0.27})`;
+          ctx.shadowBlur = cell * (0.38 + (1 - t) * 0.14);
+          ctx.fillStyle = `hsla(${hue}, 94%, ${lightness}%, ${0.93 - t * 0.17})`;
+          roundRectPath(x, y, segmentSize, segmentSize, cell * 0.22);
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = `rgba(220, 255, 249, ${0.1 - t * 0.06})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(231, 255, 250, 0.07)';
+          roundRectPath(
+            x + segmentSize * 0.17,
+            y + segmentSize * 0.14,
+            segmentSize * 0.5,
+            segmentSize * 0.12,
+            segmentSize * 0.06
+          );
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const head = snake[0];
+        const headInset = cell * 0.055;
+        const headSize = cell - headInset * 2;
+        const hx = head.x * cell + headInset;
+        const hy = head.y * cell + headInset;
+        const headGradient = ctx.createLinearGradient(hx, hy, hx + headSize, hy + headSize);
+        headGradient.addColorStop(0, '#e9fff8');
+        headGradient.addColorStop(0.45, '#9bffdc');
+        headGradient.addColorStop(1, '#3eeac7');
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(92, 255, 216, 0.85)';
+        ctx.shadowBlur = cell * 0.75;
+        ctx.fillStyle = headGradient;
+        roundRectPath(hx, hy, headSize, headSize, cell * 0.27);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(231, 255, 250, 0.44)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        const vector = DIR_VECTORS[direction];
+        const side = { x: -vector.y, y: vector.x };
+        const centerX = (head.x + 0.5) * cell;
+        const centerY = (head.y + 0.5) * cell;
+        const forwardOffset = cell * 0.15;
+        const sideOffset = cell * 0.175;
+        const eyeRadius = Math.max(1.5, cell * 0.078);
+
+        for (const sign of [-1, 1]) {
+          const eyeX = centerX + vector.x * forwardOffset + side.x * sideOffset * sign;
+          const eyeY = centerY + vector.y * forwardOffset + side.y * sideOffset * sign;
+
+          ctx.fillStyle = '#042528';
+          ctx.beginPath();
+          ctx.arc(eyeX, eyeY, eyeRadius, 0, TAU);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(225, 255, 249, 0.8)';
+          ctx.beginPath();
+          ctx.arc(eyeX - eyeRadius * 0.3, eyeY - eyeRadius * 0.34, Math.max(0.55, eyeRadius * 0.27), 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawFood(now) {
+        if (!food) {
+          return;
+        }
+
+        const x = (food.x + 0.5) * cell;
+        const y = (food.y + 0.5) * cell;
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.005);
+
+        ctx.save();
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, cell * 0.95);
+        glow.addColorStop(0, `rgba(255, 89, 178, ${0.4 + pulse * 0.12})`);
+        glow.addColorStop(0.42, 'rgba(255, 60, 157, 0.14)');
+        glow.addColorStop(1, 'rgba(255, 60, 157, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, cell * 0.95, 0, TAU);
+        ctx.fill();
+
+        ctx.translate(x, y);
+        ctx.rotate(now * 0.00115);
+        ctx.strokeStyle = `rgba(255, 156, 211, ${0.34 + pulse * 0.26})`;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([Math.max(2, cell * 0.065), Math.max(2, cell * 0.1)]);
+        ctx.beginPath();
+        ctx.arc(0, 0, cell * 0.39, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.rotate(Math.PI / 4 + Math.sin(now * 0.0016) * 0.12);
+        const gemSize = cell * (0.255 + pulse * 0.018);
+        const gemGradient = ctx.createLinearGradient(-gemSize, -gemSize, gemSize, gemSize);
+        gemGradient.addColorStop(0, '#fff7fb');
+        gemGradient.addColorStop(0.4, '#ff9bd4');
+        gemGradient.addColorStop(1, '#ff2d99');
+        ctx.fillStyle = gemGradient;
+        ctx.shadowColor = 'rgba(255, 42, 150, 0.95)';
+        ctx.shadowBlur = cell * 0.72;
+        roundRectPath(-gemSize, -gemSize, gemSize * 2, gemSize * 2, gemSize * 0.3);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+        ctx.beginPath();
+        ctx.arc(-gemSize * 0.18, -gemSize * 0.18, Math.max(1, cell * 0.035), 0, TAU);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = `rgba(255, 167, 217, ${0.2 + pulse * 0.3})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-cell * 0.52, 0);
+        ctx.lineTo(-cell * 0.42, 0);
+        ctx.moveTo(cell * 0.42, 0);
+        ctx.lineTo(cell * 0.52, 0);
+        ctx.moveTo(0, -cell * 0.52);
+        ctx.lineTo(0, -cell * 0.42);
+        ctx.moveTo(0, cell * 0.42);
+        ctx.lineTo(0, cell * 0.52);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        if (particles.length === 0) {
+          return;
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const particle of particles) {
+          const alpha = Math.max(0, particle.life / particle.maxLife);
+          const radius = Math.max(0.7, particle.size * cell * (0.55 + alpha * 0.55));
+
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = particle.color;
+          ctx.beginPath();
+          ctx.arc(particle.x * cell, particle.y * cell, radius, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function draw(now) {
+        if (!boardSize) {
+          return;
+        }
+
+        ctx.clearRect(0, 0, boardSize, boardSize);
+        drawBoard(now);
+        drawFood(now);
+        drawSnake();
+        drawParticles();
+      }
+
+      function frame(now) {
+        const dt = Math.min(Math.max(now - lastFrame, 0), 100);
+        lastFrame = now;
+
+        if (state === 'playing') {
+          accumulator += dt;
+          let guard = 0;
+          let interval = getTickInterval();
+
+          while (accumulator >= interval && state === 'playing' && guard < 6) {
+            accumulator -= interval;
+            step();
+            interval = getTickInterval();
+            guard += 1;
+          }
+
+          if (guard >= 6) {
+            accumulator = 0;
+          }
+        }
+
+        if (dt > 0) {
+          updateParticles(dt / 1000);
+        }
+
+        draw(now);
+        requestAnimationFrame(frame);
+      }
+
+      function handleKeyDown(event) {
+        if (event.metaKey || event.ctrlKey || event.altKey) {
+          return;
+        }
+
+        const target = event.target;
+        if (target && (
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable
+        )) {
+          return;
+        }
+
+        const key = event.key || '';
+        const lowerKey = key.toLowerCase();
+        const direction = KEY_TO_DIRECTION[key] ||
+          KEY_TO_DIRECTION[lowerKey] ||
+          CODE_TO_DIRECTION[event.code];
+
+        if (direction) {
+          event.preventDefault();
+          if (!event.repeat) {
+            requestDirection(direction);
+          }
+          return;
+        }
+
+        if (key === ' ' || key === 'Space' || key === 'Spacebar' || event.code === 'Space') {
+          event.preventDefault();
+          if (!event.repeat) {
+            togglePause();
+          }
+          return;
+        }
+
+        if (lowerKey === 'r' || event.code === 'KeyR') {
+          event.preventDefault();
+          if (!event.repeat) {
+            startGame('right');
+          }
+          return;
+        }
+
+        if (key === 'Enter') {
+          event.preventDefault();
+          if (!event.repeat) {
+            if (state === 'paused') {
+              resumeGame();
+            } else if (state === 'ready' || state === 'over') {
+              startGame('right');
+            }
+          }
+        }
+      }
+
+      function handlePointerDown(event) {
+        if (state !== 'playing') {
+          return;
+        }
+
+        if (event.pointerType === 'mouse' && event.button !== 0) {
+          return;
+        }
+
+        swipeOrigin = {
+          x: event.clientX,
+          y: event.clientY,
+          id: event.pointerId
+        };
+
+        if (wrap.setPointerCapture) {
+          try {
+            wrap.setPointerCapture(event.pointerId);
+          } catch (error) {
+            /* Pointer capture is a progressive enhancement. */
+          }
+        }
+      }
+
+      function handlePointerUp(event) {
+        if (!swipeOrigin || event.pointerId !== swipeOrigin.id) {
+          return;
+        }
+
+        const dx = event.clientX - swipeOrigin.x;
+        const dy = event.clientY - swipeOrigin.y;
+        swipeOrigin = null;
+
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) {
+          return;
+        }
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          requestDirection(dx > 0 ? 'right' : 'left');
+        } else {
+          requestDirection(dy > 0 ? 'down' : 'up');
+        }
+      }
+
+      startBtn.addEventListener('click', () => startGame('right'));
+      resumeBtn.addEventListener('click', resumeGame);
+      restartBtn.addEventListener('click', () => startGame('right'));
+      touchPause.addEventListener('click', togglePause);
+
+      document.querySelectorAll('[data-dir]').forEach((button) => {
+        button.addEventListener('click', () => {
+          requestDirection(button.dataset.dir);
+        });
+      });
+
+      wrap.addEventListener('pointerdown', handlePointerDown);
+      wrap.addEventListener('pointerup', handlePointerUp);
+      wrap.addEventListener('pointercancel', () => {
+        swipeOrigin = null;
+      });
+
+      window.addEventListener('keydown', handleKeyDown);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state === 'playing') {
+          pauseGame();
+        }
+      });
+
+      if ('ResizeObserver' in window) {
+        const resizeObserver = new ResizeObserver(queueResize);
+        resizeObserver.observe(wrap);
+      }
+
+      window.addEventListener('resize', queueResize);
+
+      updateStats(false);
+      setState('ready');
+      resizeCanvas();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
